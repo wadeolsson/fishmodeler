@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>FishModeler</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><text y='26' font-size='26'>&#x1F41F;</text></svg>" />
+<link rel="stylesheet" href="css/style.css" />
+<script type="importmap">
+{
+  "imports": {
+    "three": "./js/vendor/three.module.js",
+    "three/addons/": "./js/vendor/",
+    "earcut": "./js/vendor/earcut.js"
+  }
+}
+</script>
+</head>
+<body>
+
+<header class="topbar">
+  <h1>FishModeler</h1>
+  <label class="filebtn">
+    <input type="file" id="file" accept="image/png,image/jpeg,image/webp" hidden />
+    <span>Open photo…</span>
+  </label>
+  <span id="status" class="status"></span>
+  <button id="resetView">Reset view</button>
+  <button id="export" disabled>Download .glb</button>
+  <button id="publish" class="primary" disabled>Publish to library</button>
+</header>
+
+<div id="banner" class="banner" hidden></div>
+
+<main>
+  <aside class="panel" id="controls">
+    <section>
+      <h2>Cutout</h2>
+      <label class="check"><input type="checkbox" id="flip" /> Head faces right</label>
+      <div class="ctl">
+        <label for="smoothness">Body smoothness <output id="smoothnessOut"></output></label>
+        <input type="range" id="smoothness" min="0" max="1" step="0.01" value="0.35" />
+        <p class="hint">How stiff the fitted body outline is. Raise it if a fin
+          is being followed as body; lower it if body is being called fin.</p>
+      </div>
+    </section>
+
+    <section>
+      <h2>Body</h2>
+      <div class="ctl">
+        <label for="thickness">Thickness ratio <output id="thicknessOut"></output></label>
+        <input type="range" id="thickness" min="0.05" max="0.9" step="0.01" value="0.34" />
+      </div>
+      <div class="ctl">
+        <label for="roundness">Roundness <output id="roundnessOut"></output></label>
+        <input type="range" id="roundness" min="1.2" max="6" step="0.05" value="2.4" />
+        <p class="hint">Low = flattened diamond, high = boxy.</p>
+      </div>
+      <div class="ctl">
+        <label for="headWidth">Head width <output id="headWidthOut"></output></label>
+        <input type="range" id="headWidth" min="0.25" max="0.98" step="0.01" value="0.85" />
+        <p class="hint">Thickness through the gills, as a fraction of the widest point.</p>
+      </div>
+      <div class="ctl">
+        <label for="maxWidthPos">Max width at <output id="maxWidthPosOut"></output></label>
+        <input type="range" id="maxWidthPos" min="0.1" max="0.6" step="0.01" value="0.3" />
+      </div>
+      <div class="ctl">
+        <label for="taper">Tail taper <output id="taperOut"></output></label>
+        <input type="range" id="taper" min="0.4" max="2.5" step="0.05" value="1.1" />
+      </div>
+      <div class="ctl">
+        <label for="rings">Rings <output id="ringsOut"></output></label>
+        <input type="range" id="rings" min="12" max="120" step="2" value="48" />
+      </div>
+      <div class="ctl">
+        <label for="segments">Segments <output id="segmentsOut"></output></label>
+        <input type="range" id="segments" min="6" max="40" step="2" value="20" />
+      </div>
+      <p class="stat" id="tris"></p>
+    </section>
+
+    <section>
+      <h2>Shading</h2>
+      <label class="check"><input type="checkbox" id="blendEnabled" checked /> Dorsal / belly blend</label>
+      <div class="ctl">
+        <label for="blendStrength">Strength <output id="blendStrengthOut"></output></label>
+        <input type="range" id="blendStrength" min="0" max="1" step="0.02" value="0.6" />
+      </div>
+      <div class="swatches">
+        <span>dorsal <i id="swDorsal"></i></span>
+        <span>belly <i id="swBelly"></i></span>
+      </div>
+      <p class="hint">Baked into the exported texture when enabled.</p>
+    </section>
+
+    <section>
+      <h2>Fins</h2>
+      <div class="ctl">
+        <label for="finEmbed">Base embed <output id="finEmbedOut"></output></label>
+        <input type="range" id="finEmbed" min="0" max="0.2" step="0.005" value="0.05" />
+        <p class="hint">How far each fin is buried in the body, as a fraction of
+          the body's height there.</p>
+      </div>
+      <div class="ctl">
+        <label for="finAngle">Paired fin angle <output id="finAngleOut"></output></label>
+        <input type="range" id="finAngle" min="0" max="80" step="1" value="35" />
+      </div>
+      <div class="toolrow">
+        <button id="cutTool" title="Click two points across the fish; everything outside the line between them becomes a fin">Cut fin</button>
+        <button id="mergeFins" disabled>Merge selected</button>
+        <button id="resetCuts" title="Remove all manual cuts">Clear cuts</button>
+      </div>
+      <ul class="finlist" id="finlist"></ul>
+      <p class="hint">Click a region in the 2D view to set it to fin, paired, body or
+        off. Click a row's name to select it for merging.</p>
+    </section>
+
+    <section>
+      <h2>Preview</h2>
+      <label class="check"><input type="checkbox" id="swim" /> Swim animation</label>
+      <div class="ctl">
+        <label for="swimAmp">Amplitude <output id="swimAmpOut"></output></label>
+        <input type="range" id="swimAmp" min="0" max="0.25" step="0.005" value="0.07" />
+      </div>
+      <div class="ctl">
+        <label for="swimSpeed">Speed <output id="swimSpeedOut"></output></label>
+        <input type="range" id="swimSpeed" min="0.1" max="4" step="0.1" value="1.6" />
+      </div>
+      <label class="check"><input type="checkbox" id="showWire" /> Wireframe</label>
+    </section>
+
+    <section>
+      <h2>Export</h2>
+      <div class="ctl row">
+        <label for="scale">Fish length</label>
+        <input type="number" id="scale" min="0.01" max="100" step="0.05" value="1" />
+        <span class="unit">units</span>
+      </div>
+      <p class="hint">Y up, head +Z, origin at body centre.</p>
+    </section>
+
+    <section>
+      <h2>Library</h2>
+      <div class="ctl">
+        <label for="species">Species</label>
+        <input type="text" id="species" placeholder="Skipjack tuna" />
+      </div>
+      <div class="ctl row">
+        <label for="lengthCm">Length</label>
+        <input type="number" id="lengthCm" min="0.1" max="2000" step="1" value="20" />
+        <span class="unit">cm</span>
+      </div>
+      <div class="ctl row">
+        <label for="metaSpeed">Swim speed</label>
+        <input type="number" id="metaSpeed" min="0.05" max="10" step="0.05" value="1" />
+      </div>
+      <div class="ctl">
+        <label for="behavior">Behaviour</label>
+        <select id="behavior">
+          <option value="schooling">schooling</option>
+          <option value="solitary" selected>solitary</option>
+          <option value="bottom">bottom</option>
+          <option value="skittish">skittish</option>
+          <option value="aggressive">aggressive</option>
+        </select>
+      </div>
+      <p class="hint" id="libraryPath"></p>
+    </section>
+  </aside>
+
+  <section class="split">
+    <div class="view view2d">
+      <h3>2D segmentation</h3>
+      <div class="canvaswrap">
+        <canvas id="preview2d"></canvas>
+        <div id="finmenu" class="finmenu" hidden>
+          <span class="finmenu-title"></span>
+          <button data-role="fin">Fin</button>
+          <button data-role="paired">Paired</button>
+          <button data-role="body">Body</button>
+          <button data-role="none">Off</button>
+        </div>
+      </div>
+      <div class="legend">
+        <span><i class="key body"></i>body</span>
+        <span><i class="key fin"></i>fin</span>
+        <span><i class="key paired"></i>paired</span>
+        <span><i class="key outline"></i>fitted body outline</span>
+      </div>
+    </div>
+    <div class="view view3d">
+      <h3>3D model</h3>
+      <div class="canvaswrap" id="viewport"></div>
+    </div>
+  </section>
+</main>
+
+<div id="drophint" class="drophint">Drop a fish photo anywhere</div>
+
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

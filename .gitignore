@@ -1,0 +1,16 @@
+.venv/
+__pycache__/
+*.pyc
+node_modules/
+package-lock.json
+samples/sample_fish*.png
+samples/sample_fish*.jpg
+*.glb
+.DS_Store
+
+# Stray virtualenvs created by a mangled `python -m venv` invocation
+# (the shell split the command and made one env per word).
+/#/
+/first/
+/only/
+/time/

@@ -1,0 +1,14 @@
+{
+  "name": "fishmodeler",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Vendored browser libraries for FishModeler. Not needed at runtime \u2014 the built files live in frontend/js/vendor/.",
+  "scripts": {
+    "vendor": "cp node_modules/three/build/three.module.js frontend/js/vendor/ && cp node_modules/three/examples/jsm/controls/OrbitControls.js frontend/js/vendor/ && cp node_modules/three/examples/jsm/exporters/GLTFExporter.js frontend/js/vendor/ && cp node_modules/three/examples/jsm/utils/TextureUtils.js frontend/js/vendor/ && cp node_modules/earcut/src/earcut.js frontend/js/vendor/ && echo 'Re-point the TextureUtils import in GLTFExporter.js to ./TextureUtils.js'"
+  },
+  "dependencies": {
+    "earcut": "^3.0.0",
+    "three": "^0.169.0"
+  }
+}
